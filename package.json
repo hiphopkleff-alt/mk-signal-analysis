@@ -4,6 +4,7 @@
   "private": true,
   "description": "Standalone market overview and technical signal dashboard",
   "scripts": {
-    "start": "npx serve ."
+    "start": "npx serve .",
+    "api": "node server.js"
   }
 }

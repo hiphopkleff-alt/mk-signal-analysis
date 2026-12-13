@@ -105,9 +105,10 @@ async function fetchSignalAtTimeframe(symbol,provider,tf){
   return buildSignal(rows.map(r=>+r[4]),rows.map(r=>+r[2]),rows.map(r=>+r[3]));
 }
 async function addHigherTimeframeConfirmation(symbol,provider,baseDirection,baseTf){
-  const targetTf=["5m","15m","1h"].includes(baseTf)?"4h":"1d";
+  const targetTf=["5m","15m","1h"].includes(baseTf)?"4h":baseTf==="4h"?"1d":baseTf==="1d"&&!provider?"1w":null;
   const box=$("mtfConfirmation");
   if(!box)return;
+  if(!targetTf){box.innerHTML='<div class="metric"><small>Higher-timeframe confirmation</small><b>Not available for this selection</b><div class="explain">The connected provider does not supply a supported timeframe above the selected chart.</div></div>';return;}
   box.innerHTML='<div class="metric"><small>Higher-timeframe confirmation · '+targetTf.toUpperCase()+'</small><b>Checking…</b></div>';
   try{
     const higher=await fetchSignalAtTimeframe(symbol,provider,targetTf);

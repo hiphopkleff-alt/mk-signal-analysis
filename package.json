@@ -5,6 +5,14 @@
   "description": "Standalone market overview and technical signal dashboard",
   "scripts": {
     "start": "npx serve .",
-    "api": "node server.js"
+    "api": "node server.js",
+    "build:android": "npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/core": "^7.4.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.3",
+    "@capacitor/android": "^7.4.3"
   }
 }

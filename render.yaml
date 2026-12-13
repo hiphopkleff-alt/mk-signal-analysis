@@ -1,0 +1,7 @@
+services:
+  - type: web
+    runtime: static
+    name: mk-signal-analysis
+    branch: main
+    buildCommand: echo "Preparing MK Signal Analysis dashboard"
+    staticPublishPath: .

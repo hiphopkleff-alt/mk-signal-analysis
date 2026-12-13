@@ -26,6 +26,7 @@ function route(reqUrl){
   const p=u.pathname;
   if(p==="/health") return {url:null,health:true};
   if(p==="/api/crypto/instruments") return {url:"https://api.bybit.com/v5/market/instruments-info?category=spot"};
+  if(p==="/api/crypto/binance-exchange-info") return {url:"https://data-api.binance.vision/api/v3/exchangeInfo"};
   if(p==="/api/crypto/tickers") return {url:"https://api.bybit.com/v5/market/tickers?category=spot"};
   if(p==="/api/crypto/kline"){
     const symbol=u.searchParams.get("symbol"),interval=u.searchParams.get("interval")||"15",limit=u.searchParams.get("limit")||"120";

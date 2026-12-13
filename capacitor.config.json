@@ -1,0 +1,9 @@
+{
+  "appId": "com.mrkleff.mksignalanalysis",
+  "appName": "MK Signal Analysis",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": false
+  }
+}

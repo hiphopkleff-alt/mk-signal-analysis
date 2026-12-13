@@ -45,6 +45,7 @@ function route(reqUrl){
     if(!/^(1m|5m|15m|30m|1h|4h|1d)$/.test(interval)||!/^[0-9]{1,3}$/.test(limit)) throw new Error("Unsupported FX candle interval");
     return {url:"https://biquote.io/api/"+ohlc[1]+"/ohlc?interval="+encodeURIComponent(interval)+"&limit="+limit};
   }
+  if(p==="/api/crypto/binance-tickers") return {url:"https://data-api.binance.vision/api/v3/ticker/24hr"};
   if(p==="/api/crypto/binance-ticker"){
     const symbol=u.searchParams.get("symbol");
     if(!/^[A-Z0-9]{3,30}$/.test(symbol||"")) throw new Error("Invalid symbol");

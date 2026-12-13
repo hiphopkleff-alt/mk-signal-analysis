@@ -5,3 +5,12 @@ services:
     branch: main
     buildCommand: echo "Preparing MK Signal Analysis dashboard"
     staticPublishPath: .
+  - type: web
+    name: mk-signal-api
+    runtime: node
+    plan: free
+    branch: main
+    buildCommand: npm install
+    startCommand: npm run api
+    healthCheckPath: /health
+    autoDeployTrigger: commit

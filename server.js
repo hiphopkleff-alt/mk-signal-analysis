@@ -33,7 +33,7 @@ function route(reqUrl){
     if(!/^[A-Z0-9]{3,30}$/.test(symbol||"")||!/^(5|15|60|240|D|W|M)$/.test(interval)||!/^[0-9]{1,3}$/.test(limit)) throw new Error("Invalid crypto candle parameters");
     return {url:"https://api.bybit.com/v5/market/kline?category=spot&symbol="+encodeURIComponent(symbol)+"&interval="+interval+"&limit="+limit};
   }
-  if(p==="/api/fx/symbols") return {url:"https://biquote.io/api/symbols?type=Forex&quotedWithinDays=7"};
+  if(p==="/api/fx/symbols") return {url:"https://biquote.io/api/symbols?"+new URLSearchParams({type:"Forex",quotedWithinDays:"7"}).toString()};
   if(p==="/api/fx/latest"){
     const symbols=u.searchParams.getAll("symbols").filter(x=>/^[A-Z0-9._-]{3,20}$/.test(x));
     if(!symbols.length||symbols.length>100) throw new Error("Provide 1 to 100 valid symbols");

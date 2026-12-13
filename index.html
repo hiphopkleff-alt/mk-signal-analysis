@@ -328,9 +328,9 @@ async function refreshCryptoPrices(){
 }
 let reconnectTimer=null;let socketGeneration=0;
 function connect(){const generation=++socketGeneration;if(reconnectTimer){clearTimeout(reconnectTimer);reconnectTimer=null;}if(socket){const old=socket;socket=null;old.onclose=null;old.onerror=null;try{old.close();}catch(e){}}try{const streams=favorites.map(x=>x[0].toLowerCase()+"@ticker").join("/");const ws=new WebSocket("wss://data-stream.binance.vision:443/stream?streams="+streams);socket=ws;ws.onopen=()=>{if(generation!==socketGeneration)return;};ws.onclose=()=>{if(generation!==socketGeneration)return;socket=null;if(reconnectTimer)clearTimeout(reconnectTimer);reconnectTimer=setTimeout(()=>{if(generation===socketGeneration)connect();},4000);};ws.onerror=()=>{try{ws.close();}catch(e){}};ws.onmessage=e=>{if(generation!==socketGeneration)return;try{const d=JSON.parse(e.data).data;const symbol=d.s;if(!state[symbol]||!Number.isFinite(+d.c)||+d.c<=0)return;const s=state[symbol];s.price=+d.c;s.change=+d.P;s.quoteUpdatedAt=Date.now();s.error=false;s.feedMessage="Binance live tick";if(s.analysis){const a=s.analysis;a.entry=s.price;a.stop=a.direction==="BUY"?a.entry-1.5*a.atr:a.direction==="SELL"?a.entry+1.5*a.atr:null;a.target1=a.direction==="BUY"?a.entry+1.5*a.atr:a.direction==="SELL"?a.entry-1.5*a.atr:null;a.target2=a.direction==="BUY"?a.entry+3*a.atr:a.direction==="SELL"?a.entry-3*a.atr:null;a.target=a.target2;}lastTickAt=Date.now();if(!renderQueued){renderQueued=true;setTimeout(()=>{renderQueued=false;render()},700)}}catch(err){}};}catch(e){if(generation===socketGeneration)reconnectTimer=setTimeout(connect,5000);}}
-let autoAnalysisBusy=false;
+let autoAnalysisBusy=false,autoAnalysisPending=false;
 async function analyzeVisibleMarkets(){
-  if(autoAnalysisBusy||$("detail").style.display==="block")return;
+  if($("detail").style.display==="block")return;if(autoAnalysisBusy){autoAnalysisPending=true;return;}
   const cat=$("category").value;
   const all=[...crypto.map(x=>({...x,group:"crypto"})),...waiting.map(x=>({...x,group:x[2]==="Forex"?"forex":"metal"}))].filter(x=>cat==="all"||x.group===cat);
   const filtered=all.filter(x=>!marketSearch||(x[1]+" "+x[2]+" "+x[0]).toLowerCase().includes(marketSearch));
@@ -344,7 +344,7 @@ async function analyzeVisibleMarkets(){
   autoAnalysisBusy=true;
   let cursor=0;
   const worker=async()=>{while(cursor<jobs.length){const item=jobs[cursor++],s=state[item[0]]||(state[item[0]]={});s.analysisAttemptAt=Date.now();await loadMarket(item[0],item.group!=="crypto");render();}};
-  try{await Promise.all(Array.from({length:Math.min(6,jobs.length)},()=>worker()));}finally{autoAnalysisBusy=false;render();if(Object.values(state).some(s=>s.analysisTimeframe!==selectedTimeframe&&s.quoteUpdatedAt))setTimeout(analyzeVisibleMarkets,0);}
+  try{await Promise.all(Array.from({length:Math.min(6,jobs.length)},()=>worker()));}finally{autoAnalysisBusy=false;render();const needsRerun=autoAnalysisPending||[...crypto.map(x=>({id:x[0],group:"crypto"})),...waiting.map(x=>({id:x[0],group:x[2]==="Forex"?"forex":"metal"}))].some(x=>{const s=state[x.id];return s&&s.analysisTimeframe!==selectedTimeframe&&quoteState(s,x.group).fresh;});autoAnalysisPending=false;if(needsRerun)setTimeout(analyzeVisibleMarkets,0);}
 }
 async function checkApiHealth(){try{const r=await fetchTimed("https://mk-signal-api.onrender.com/health",{cache:"no-store"},7000);if(!r.ok)throw Error("Health endpoint HTTP "+r.status);const d=await r.json();if(d.status!=="ok")throw Error("Unexpected health response");setFeedHealth("api","ONLINE","API health check passed");return true;}catch(e){setFeedHealth("api","OFFLINE",e&&e.message?e.message:"API health check failed");return false;}}
 async function refresh(){ $("feedStatus").textContent="Connecting to price providers…";render();connect();await checkApiHealth();lastHealthCheck=Date.now();await discoverCryptoMarkets();await Promise.all([refreshCryptoPrices(),refreshProviderPrices()]);render();setTimeout(analyzeVisibleMarkets,250);}

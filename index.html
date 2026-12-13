@@ -80,7 +80,7 @@ function buildSignal(closes,highs,lows){
   score=Math.max(0,Math.min(100,Math.round(score)));
   const direction=score>=70&&adx>=18?"BUY":score<=30&&adx>=18?"SELL":"NEUTRAL";
   const strength=direction==="NEUTRAL"?Math.min(49,Math.round(Math.abs(score-50)*1.4)):Math.min(90,Math.round(Math.abs(score-50)*1.8));
-  const weak=Math.max(5,Math.min(25,Math.round(18+(50-adx)*.15))),neutral=100-strength-weak;
+  const weak=Math.max(5,Math.min(10,Math.round(8+(20-adx)*.1))),neutral=Math.max(0,100-strength-weak);
   return {ema12,ema26,rsi,macd,adx,atr,score,direction,strength,weak,neutral,high,low};
 }
 function ema(a,p){const k=2/(p+1);let v=a.slice(0,p).reduce((x,y)=>x+y,0)/p;for(let i=p;i<a.length;i++)v=a[i]*k+v*(1-k);return v}

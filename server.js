@@ -3,7 +3,7 @@ const https = require("https");
 const { Pool } = require("pg");
 const pool = process.env.DATABASE_URL ? new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.DATABASE_SSL==="false"?false:{rejectUnauthorized:false},max:5,connectionTimeoutMillis:8000}) : null;
 let signalTableReady=null;
-async function ensureSignalTable(){if(!pool)throw new Error("Persistent database is not configured. Set DATABASE_URL on the API service.");if(!signalTableReady)signalTableReady=pool.query("CREATE TABLE IF NOT EXISTS mk_signal_history (sync_key VARCHAR(100) PRIMARY KEY, records JSONB NOT NULL DEFAULT '[]'::jsonb, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");await signalTableReady;}
+async function ensureSignalTable(){if(!pool)throw new Error("Persistent database is not configured. Set DATABASE_URL on the API service.");if(!signalTableReady)signalTableReady=pool.query("CREATE TABLE IF NOT EXISTS mk_signal_history (sync_key VARCHAR(100) PRIMARY KEY, records JSONB NOT NULL DEFAULT '[]'::jsonb, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");try{await signalTableReady;}catch(e){signalTableReady=null;throw e;}}
 function validSyncKey(req){const key=req.headers["x-mk-sync-key"];return typeof key==="string"&&/^[A-Za-z0-9_-]{32,100}$/.test(key)?key:null;}
 function readBody(req){return new Promise((resolve,reject)=>{let raw="",size=0;req.on("data",chunk=>{size+=chunk.length;if(size>500000){reject(new Error("Request body too large"));req.destroy();return;}raw+=chunk;});req.on("end",()=>{try{resolve(JSON.parse(raw||"{}"));}catch(e){reject(new Error("Invalid JSON body"));}});req.on("error",reject);});}
 

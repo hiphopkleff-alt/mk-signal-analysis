@@ -1,0 +1,28 @@
+{
+  "id": "/",
+  "name": "MK Signal Analysis",
+  "short_name": "MK Signal",
+  "description": "Live crypto and forex prices with technical signal analysis.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#08142d",
+  "theme_color": "#08111f",
+  "categories": [
+    "finance",
+    "utilities"
+  ],
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

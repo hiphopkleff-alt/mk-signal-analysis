@@ -77,7 +77,20 @@ function render(){const cat=$("category").value;const list=[...crypto.map(x=>({.
 function card(x,enabled){const s=state[x[0]]||{};const a=s.analysis;const vals=a?[a.weak,a.neutral,a.strong]:[null,null,null];const group=x.group||(x[2]==="Forex"?"forex":x[2]==="Metal"?"metal":"crypto");const feed=quoteState(s,group);const tier=a&&a.direction!=="NEUTRAL"?(a.score>=85&&a.adx>=25?"strongest":"strong"):"neutral";const label=tier==="strongest"?"Strongest "+a.direction:tier==="strong"?"Strong "+a.direction:"Strong";const ageText=feed.age==null?"":feed.age<60?Math.floor(feed.age)+"s ago":Math.floor(feed.age/60)+"m ago";const change=s.change!=null?(s.change>=0?"+":"")+s.change.toFixed(2)+"%":(s.feedMessage||"Change unavailable");return '<article class="card market-card"><div class="market-left"><div class="pair">'+x[1]+'</div><div class="kind">'+x[2]+'</div><div class="price">'+(s.price?fmt(s.price):"—")+'</div><div class="change '+(s.change>=0?"up":"down")+'">'+change+'</div><div class="quote-state '+feed.label.toLowerCase()+'">'+feed.label+(ageText?" · "+ageText:"")+'</div></div><div class="signals"><div class="sig"><small>Weak</small><b>'+(vals[0]==null?"—":vals[0]+"%")+'</b></div><div class="sig"><small>Neutral</small><b>'+(vals[1]==null?"—":vals[1]+"%")+'</b></div><div class="sig strong '+(a&&a.direction==="SELL"?"sell":"")+' '+tier+'"><small>'+label+'</small><button class="copyprice" '+(a&&a.direction!=="NEUTRAL"&&feed.fresh?'':'disabled')+' onclick="copyEntry(\''+x[0]+'\')">'+(a&&a.direction!=="NEUTRAL"&&feed.fresh?fmt(s.price):"—")+'</button><b>'+(vals[2]==null?"—":vals[2]+"%")+'</b></div></div><button class="primary analyze" '+(feed.fresh?'':'disabled style="opacity:.45;cursor:not-allowed"')+' onclick="analyze(\''+x[0]+'\')">ANALYSIS</button></article>'}
 
 async function fetchTimed(url,options={},timeoutMs=9000){const controller=typeof AbortController!=="undefined"?new AbortController():null;const opts={...options};if(controller)opts.signal=controller.signal;let timer;try{return await Promise.race([fetch(url,opts),new Promise((_,reject)=>{timer=setTimeout(()=>{if(controller)controller.abort();reject(new Error("Request timed out after "+timeoutMs+"ms"));},timeoutMs);})]);}finally{clearTimeout(timer);}}
-async function fetchCryptoKlines(symbol,tf){const hosts=["https://data-api.binance.vision","https://api.binance.com","https://api-gcp.binance.com","https://api1.binance.com","https://api2.binance.com","https://api3.binance.com","https://api4.binance.com"];let last;for(const host of hosts){try{const r=await fetchTimed(host+"/api/v3/klines?symbol="+symbol+"&interval="+encodeURIComponent(tf)+"&limit=120",{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);const rows=await r.json();if(!Array.isArray(rows)||rows.length<60)throw Error("Insufficient candle history");return rows;}catch(e){last=e;}}throw last||Error("Crypto candle service unavailable");}
+async function fetchCryptoKlines(symbol,tf){
+  const intervalMap={"5m":"5","15m":"15","1h":"60","4h":"240","1d":"D","1w":"W","1M":"M"};
+  const bybitInterval=intervalMap[tf]||"15";let last;
+  try{
+    const r=await fetchTimed("https://api.bybit.com/v5/market/kline?category=spot&symbol="+encodeURIComponent(symbol)+"&interval="+bybitInterval+"&limit=120",{cache:"no-store"});
+    if(!r.ok)throw Error("Bybit candles HTTP "+r.status);
+    const data=await r.json(),rows=data&&data.result&&data.result.list;
+    if(data.retCode!==0||!Array.isArray(rows)||rows.length<60)throw Error("Bybit candle history unavailable");
+    return rows.slice().reverse().map(x=>[Number(x[0]),x[1],x[2],x[3],x[4]]);
+  }catch(e){last=e;}
+  const hosts=["https://data-api.binance.vision","https://api-gcp.binance.com","https://api.binance.com","https://api1.binance.com","https://api2.binance.com","https://api3.binance.com","https://api4.binance.com"];
+  for(const host of hosts){try{const r=await fetchTimed(host+"/api/v3/klines?symbol="+symbol+"&interval="+encodeURIComponent(tf)+"&limit=120",{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status);const rows=await r.json();if(!Array.isArray(rows)||rows.length<60)throw Error("Insufficient candle history");return rows;}catch(e){last=e;}}
+  throw last||Error("Crypto candle service unavailable");
+}
 async function loadMarket(symbol,provider=false){const tf=selectedTimeframe;try{let closes,highs,lows,price,prev;if(provider){const r=await fetchTimed("https://biquote.io/api/"+symbol+"/ohlc?interval="+encodeURIComponent(tf)+"&limit=120",{cache:"no-store"});if(!r.ok)throw Error("Biquote candle feed unavailable ("+r.status+")");const data=await r.json();const bars=(data.bars||[]).filter(b=>!b.isOpen);if(bars.length<60)throw Error("Not enough verified candles");closes=bars.map(b=>+b.close);highs=bars.map(b=>+b.high);lows=bars.map(b=>+b.low);price=closes[closes.length-1];prev=closes[closes.length-2];}else{const rows=await fetchCryptoKlines(symbol,tf);closes=rows.map(r=>+r[4]);highs=rows.map(r=>+r[2]);lows=rows.map(r=>+r[3]);price=closes[closes.length-1];prev=closes[closes.length-2];}const change=(price-prev)/prev*100;const result=buildSignal(closes,highs,lows);const {ema12,ema26,rsi,macd,adx,atr,score,direction,strength,weak,neutral,high,low}=result;const entry=price,stop=direction==="BUY"?entry-1.5*atr:direction==="SELL"?entry+1.5*atr:null,target1=direction==="BUY"?entry+1.5*atr:direction==="SELL"?entry-1.5*atr:null,target2=direction==="BUY"?entry+3*atr:direction==="SELL"?entry-3*atr:null;const prior=state[symbol]||{};const priorGroup=provider?(symbol==="XAUUSD"?"metal":"forex"):"crypto";const priorQuote=quoteState(prior,priorGroup);state[symbol]={...prior,...(!priorQuote.fresh?{price,change}:{}),updatedAt:Date.now(),error:false,feedMessage:provider?"Biquote candle analysis":"Binance candle analysis",analysis:{weak,neutral,strong:strength,bias:direction,direction,rsi,ema12,ema26,macd,adx,score,high,low,atr,entry:priorQuote.fresh?prior.price:entry,stop:priorQuote.fresh?(direction==="BUY"?prior.price-1.5*atr:direction==="SELL"?prior.price+1.5*atr:null):stop,target1:priorQuote.fresh?(direction==="BUY"?prior.price+1.5*atr:direction==="SELL"?prior.price-1.5*atr:null):target1,target2:priorQuote.fresh?(direction==="BUY"?prior.price+3*atr:direction==="SELL"?prior.price-3*atr:null):target2,target:priorQuote.fresh?(direction==="BUY"?prior.price+3*atr:direction==="SELL"?prior.price-3*atr:null):target2}};}catch(e){state[symbol]={...(state[symbol]||{}),error:true,feedMessage:(provider?"Market data unavailable":"Crypto feed unavailable")+" · tap Refresh"};}}
 async function refreshProviderPrices(){
   const ids=waiting.map(x=>x[0]);
@@ -142,25 +155,28 @@ function buildSignal(closes,highs,lows){
 function ema(a,p){const k=2/(p+1);let v=a.slice(0,p).reduce((x,y)=>x+y,0)/p;for(let i=p;i<a.length;i++)v=a[i]*k+v*(1-k);return v}
 function calcRsi(a,p){let g=0,l=0;for(let i=a.length-p;i<a.length;i++){const d=a[i]-a[i-1];if(d>0)g+=d;else l-=d}if(!l)return 100;return 100-100/(1+g/l)}
 async function refreshCryptoPrices(){
-  const hosts=["https://data-api.binance.vision","https://api-gcp.binance.com","https://api.binance.com","https://api1.binance.com","https://api2.binance.com","https://api3.binance.com","https://api4.binance.com"];
   await Promise.all(crypto.map(async item=>{
-    const symbol=item[0];const s=state[symbol]||(state[symbol]={});let lastError="No Binance endpoint responded";
-    for(const host of hosts){
-      try{
-        // Query each market independently: this avoids multi-symbol response/encoding failures.
-        const r=await fetchTimed(host+"/api/v3/ticker/24hr?symbol="+encodeURIComponent(symbol),{cache:"no-store"});
-        if(!r.ok)throw Error("HTTP "+r.status);
-        const d=await r.json();const p=Number(d.lastPrice),stamp=Number(d.closeTime);
-        if(d.symbol!==symbol||!Number.isFinite(p)||p<=0||!Number.isFinite(stamp))throw Error("Invalid ticker payload");
-        const age=Math.max(0,(Date.now()-stamp)/1000);
-        if(age>30)throw Error("Ticker timestamp is stale ("+Math.round(age)+"s)");
-        s.price=p;s.change=Number.isFinite(Number(d.priceChangePercent))?Number(d.priceChangePercent):null;
-        s.quoteUpdatedAt=stamp;s.error=false;s.marketState="open";s.feedMessage="Binance verified ticker · "+host.replace("https://","");
-        if(s.analysis){const a=s.analysis;a.entry=p;a.stop=a.direction==="BUY"?p-1.5*a.atr:a.direction==="SELL"?p+1.5*a.atr:null;a.target1=a.direction==="BUY"?p+1.5*a.atr:a.direction==="SELL"?p-1.5*a.atr:null;a.target2=a.direction==="BUY"?p+3*a.atr:a.direction==="SELL"?p-3*a.atr:null;a.target=a.target2;}
-        return;
-      }catch(e){lastError=e&&e.message?e.message:"Request failed";}
-    }
-    s.quoteUpdatedAt=0;s.error=true;s.feedMessage="Crypto feed failed: "+lastError;
+    const symbol=item[0],s=state[symbol]||(state[symbol]={});let lastError="All public exchanges unavailable";
+    // Bybit public spot market data is the primary source; Binance is a fallback.
+    try{
+      const r=await fetchTimed("https://api.bybit.com/v5/market/tickers?category=spot&symbol="+encodeURIComponent(symbol),{cache:"no-store"});
+      if(!r.ok)throw Error("Bybit HTTP "+r.status);
+      const data=await r.json(),row=data&&data.result&&data.result.list&&data.result.list[0],stamp=Number(data.time),price=Number(row&&row.lastPrice);
+      const age=(Date.now()-stamp)/1000;
+      if(data.retCode!==0||!row||row.symbol!==symbol||!Number.isFinite(price)||price<=0||!Number.isFinite(stamp)||age< -10||age>30)throw Error("Bybit quote invalid or stale");
+      s.price=price;s.change=Number.isFinite(Number(row.price24hPcnt))?Number(row.price24hPcnt)*100:null;s.quoteUpdatedAt=stamp;s.error=false;s.marketState="open";s.feedMessage="Bybit live spot · timestamp verified";
+      if(s.analysis){const a=s.analysis;a.entry=price;a.stop=a.direction==="BUY"?price-1.5*a.atr:a.direction==="SELL"?price+1.5*a.atr:null;a.target1=a.direction==="BUY"?price+1.5*a.atr:a.direction==="SELL"?price-1.5*a.atr:null;a.target2=a.direction==="BUY"?price+3*a.atr:a.direction==="SELL"?price-3*a.atr:null;a.target=a.target2;}
+      return;
+    }catch(e){lastError=e&&e.message?e.message:"Bybit request failed";}
+    const hosts=["https://data-api.binance.vision","https://api-gcp.binance.com","https://api.binance.com","https://api1.binance.com","https://api2.binance.com","https://api3.binance.com","https://api4.binance.com"];
+    for(const host of hosts){try{
+      const r=await fetchTimed(host+"/api/v3/ticker/24hr?symbol="+encodeURIComponent(symbol),{cache:"no-store"});
+      if(!r.ok)throw Error("Binance HTTP "+r.status);
+      const d=await r.json(),price=Number(d.lastPrice),stamp=Number(d.closeTime),age=(Date.now()-stamp)/1000;
+      if(d.symbol!==symbol||!Number.isFinite(price)||price<=0||!Number.isFinite(stamp)||age< -10||age>30)throw Error("Binance quote invalid or stale");
+      s.price=price;s.change=Number.isFinite(Number(d.priceChangePercent))?Number(d.priceChangePercent):null;s.quoteUpdatedAt=stamp;s.error=false;s.marketState="open";s.feedMessage="Binance live ticker · timestamp verified";return;
+    }catch(e){lastError=e&&e.message?e.message:"Binance request failed";}}
+    s.quoteUpdatedAt=0;s.error=true;s.feedMessage="Crypto feed unavailable · "+lastError;
   }));
   render();
 }

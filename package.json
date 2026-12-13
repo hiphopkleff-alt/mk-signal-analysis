@@ -1,6 +1,6 @@
 {
   "name": "mk-signal-analysis",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Standalone market overview and technical signal dashboard",
   "scripts": {
@@ -13,6 +13,8 @@
   },
   "devDependencies": {
     "@capacitor/cli": "^7.4.3",
-    "@capacitor/android": "^7.4.3"
+    "@capacitor/android": "^7.4.3",
+    "@capacitor/assets": "^3.0.5",
+    "sharp": "^0.34.5"
   }
 }

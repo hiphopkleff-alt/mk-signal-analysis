@@ -56,6 +56,10 @@ jobs:
             console.log('PWA PNG icons generated from original KM artwork.');
           })().catch(error => { console.error(error); process.exit(1); });
           NODE
+      - name: Stage generated PWA PNG icons
+        run: |
+          cp www/icons/icon-192.png icons/icon-192.png
+          cp www/icons/icon-512.png icons/icon-512.png
       - name: Publish generated PWA PNG icons to repository
         uses: actions/github-script@v7
         with:

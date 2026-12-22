@@ -21,10 +21,23 @@ jobs:
         uses: actions/checkout@v4
       - name: Configure Pages
         uses: actions/configure-pages@v5
+      - name: Set up Node for icon generation
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install icon generator
+        run: npm install
+      - name: Prepare complete web app and PNG icons
+        run: |
+          mkdir -p site/icons
+          cp index.html manifest.webmanifest sw.js site/
+          cp icons/icon.svg site/icons/icon.svg
+          node -e "require('sharp')('icons/icon.svg').resize(192,192).png().toFile('site/icons/icon-192.png')"
+          node -e "require('sharp')('icons/icon.svg').resize(512,512).png().toFile('site/icons/icon-512.png')"
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: site
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4

@@ -32,6 +32,17 @@ jobs:
           cp icons/icon.svg www/icons/icon.svg
           node -e "require('sharp')('icons/icon.svg').resize(192,192).png().toFile('www/icons/icon-192.png')"
           node -e "require('sharp')('icons/icon.svg').resize(512,512).png().toFile('www/icons/icon-512.png')"
+      - name: Publish generated PWA PNG icons to repository
+        run: |
+          cp www/icons/icon-192.png icons/icon-192.png
+          cp www/icons/icon-512.png icons/icon-512.png
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add icons/icon-192.png icons/icon-512.png
+          if ! git diff --cached --quiet; then
+            git commit -m "Add generated installable app icons [skip ci]"
+            git push
+          fi
       - run: npx cap add android
       - name: Generate native Android launcher icons
         run: npx capacitor-assets generate --android

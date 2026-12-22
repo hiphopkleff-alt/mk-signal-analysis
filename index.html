@@ -353,7 +353,24 @@ async function analyzeVisibleMarkets(){
   try{await Promise.all(Array.from({length:Math.min(12,jobs.length)},()=>worker()));}finally{autoAnalysisBusy=false;render();const needsRerun=autoAnalysisPending||[...crypto.map(x=>({id:x[0],group:"crypto"})),...waiting.map(x=>({id:x[0],group:x[2]==="Forex"?"forex":"metal"}))].some(x=>{const s=state[x.id];return s&&s.analysisTimeframe!==selectedTimeframe&&quoteState(s,x.group).fresh;});autoAnalysisPending=false;if(needsRerun)setTimeout(analyzeVisibleMarkets,0);}
 }
 async function checkApiHealth(){try{const r=await fetchTimed("https://mk-signal-api.onrender.com/health",{cache:"no-store"},7000);if(!r.ok)throw Error("Health endpoint HTTP "+r.status);const d=await r.json();if(d.status!=="ok")throw Error("Unexpected health response");setFeedHealth("api","ONLINE","API health check passed");return true;}catch(e){setFeedHealth("api","OFFLINE",e&&e.message?e.message:"API health check failed");return false;}}
-async function refresh(){ $("feedStatus").textContent="Connecting to price providers…";render();connect();await checkApiHealth();lastHealthCheck=Date.now();await discoverCryptoMarkets();await Promise.all([refreshCryptoPrices(),refreshProviderPrices()]);render();setTimeout(analyzeVisibleMarkets,250);}
+async function refresh(){
+  $("feedStatus").textContent="Connecting to price providers…";
+  render();
+  connect();
+
+  // Start the API wake-up, market-directory discovery, and initial quote requests
+  // together. Previously each step waited for the previous one, so a sleeping
+  // Render service and slow directory providers delayed every visible price.
+  const startup = await Promise.allSettled([
+    checkApiHealth().then(ok=>{lastHealthCheck=Date.now();return ok;}),
+    discoverCryptoMarkets(),
+    refreshCryptoPrices(),
+    refreshProviderPrices()
+  ]);
+
+  render();
+  setTimeout(analyzeVisibleMarkets,250);
+}
 window.copyEntry=async symbol=>{const s=state[symbol],a=s&&s.analysis;if(!a||a.direction==="NEUTRAL")return;const value=String(s.price);try{await navigator.clipboard.writeText(value);}catch(e){const box=document.createElement("textarea");box.value=value;document.body.appendChild(box);box.select();try{document.execCommand("copy");}catch(_){}box.remove();}};
 window.copyLevel=async(value)=>{if(value==null||value==="—")return;try{await navigator.clipboard.writeText(String(value));}catch(e){const box=document.createElement("textarea");box.value=String(value);document.body.appendChild(box);box.select();try{document.execCommand("copy")}catch(_){}box.remove();}};
 window.copyTradePlan=async()=>{const s=state[window.activeAnalysisSymbol],a=s&&s.analysis;if(!a)return;const lines=["Pair: "+window.activeAnalysisPair,"Timeframe: "+selectedTimeframe.toUpperCase(),"Direction: "+a.direction,"Entry: "+fmt(a.entry),"Take Profit 1: "+fmt(a.target1),"Take Profit 2: "+fmt(a.target2),"Stop Loss: "+fmt(a.stop)];await window.copyLevel(lines.join("\\n"));};

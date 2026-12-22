@@ -30,7 +30,10 @@ jobs:
           const match = svg.match(/href="data:image\/webp;base64,([^"]+)"/);
           if (!match) throw new Error('Original embedded KM WebP logo was not found in icons/icon.svg');
           const original = Buffer.from(match[1], 'base64');
-          sharp(original).resize(1024, 1024).png().toFile('assets/icon-only.png');
+          (async () => {
+            await sharp(original).resize(1024, 1024, { fit: 'contain', background: '#08142d' }).flatten({ background: '#08142d' }).png().toFile('assets/icon-only.png');
+            console.log('Original KM launcher source generated.');
+          })().catch(error => { console.error(error); process.exit(1); });
           NODE
       - name: Prepare Android web assets
         run: |
@@ -45,10 +48,13 @@ jobs:
           const match = svg.match(/href="data:image\/webp;base64,([^"]+)"/);
           if (!match) throw new Error('Original embedded KM WebP logo was not found in icons/icon.svg');
           const original = Buffer.from(match[1], 'base64');
-          Promise.all([
-            sharp(original).resize(192, 192).png().toFile('www/icons/icon-192.png'),
-            sharp(original).resize(512, 512).png().toFile('www/icons/icon-512.png')
-          ]).catch(error => { console.error(error); process.exit(1); });
+          (async () => {
+            await Promise.all([
+              sharp(original).resize(192, 192, { fit: 'contain', background: '#08142d' }).flatten({ background: '#08142d' }).png().toFile('www/icons/icon-192.png'),
+              sharp(original).resize(512, 512, { fit: 'contain', background: '#08142d' }).flatten({ background: '#08142d' }).png().toFile('www/icons/icon-512.png')
+            ]);
+            console.log('PWA PNG icons generated from original KM artwork.');
+          })().catch(error => { console.error(error); process.exit(1); });
           NODE
       - name: Publish generated PWA PNG icons to repository
         uses: actions/github-script@v7

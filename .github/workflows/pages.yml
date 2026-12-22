@@ -32,8 +32,18 @@ jobs:
           mkdir -p site/icons
           cp index.html manifest.webmanifest sw.js site/
           cp icons/icon.svg site/icons/icon.svg
-          node -e "require('sharp')('icons/icon.svg').resize(192,192).png().toFile('site/icons/icon-192.png')"
-          node -e "require('sharp')('icons/icon.svg').resize(512,512).png().toFile('site/icons/icon-512.png')"
+          node <<'NODE'
+          const fs = require('fs');
+          const sharp = require('sharp');
+          const svg = fs.readFileSync('icons/icon.svg', 'utf8');
+          const match = svg.match(/href="data:image\/webp;base64,([^"]+)"/);
+          if (!match) throw new Error('Original embedded KM WebP logo was not found in icons/icon.svg');
+          const original = Buffer.from(match[1], 'base64');
+          Promise.all([
+            sharp(original).resize(192, 192).png().toFile('site/icons/icon-192.png'),
+            sharp(original).resize(512, 512).png().toFile('site/icons/icon-512.png')
+          ]).catch(error => { console.error(error); process.exit(1); });
+          NODE
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
